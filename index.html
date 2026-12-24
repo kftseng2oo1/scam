@@ -42,6 +42,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
 .btn-soft{background:#F3ECE4;color:var(--ink)}
 .btn-165{background:var(--danger);color:#fff}
 .btn-line{background:var(--line-green);color:#fff}
+.btn-ask{background:#3E2A73;color:#fff;margin-bottom:10px}
 .btn-speak{background:#EDE7F6;color:#3E2A73}
 .thumb{display:none;margin-top:12px;position:relative}
 .thumb img{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--line);display:block}
@@ -199,6 +200,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
       <div class="advice" id="vAdvice"></div>
       <div class="src" id="vSrc"></div>
     </div>
+    <button class="btn btn-ask" id="askAboutBtn" type="button">🤖 不放心？問 AI 助理</button>
     <button class="btn btn-speak" id="speakBtn" type="button">🔊 念給我聽</button>
     <div class="row">
       <a class="btn btn-165" href="tel:165">📞 打 165</a>
@@ -233,6 +235,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
   var imgB64 = null;
   var lastSpeech = '';
   var lastShare = '';
+  var lastAsk = null;
 
   function $(id){ return document.getElementById(id); }
   function store(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
@@ -459,13 +462,13 @@ textarea:focus{outline:none;border-color:var(--primary)}
       text = '【來電查證】\n來電號碼：' + (num || '（沒有提供）') + '\n對方說的內容：' + (said.length ? said.join('；') : '（沒有提供）');
       local = telCheck(num, chips, note);
       preview = '來電 ' + (num || '（未填號碼）') + (said.length ? '：' + said.join('、') : '');
-      kind = 'tel';
+      kind = 'tel'; lastAsk = { kind: 'tel', text: preview };
     } else {
       text = $('msg').value.replace(/^\s+|\s+$/g, '');
       if(!text && !imgB64){ toast('請先貼上訊息，或選一張截圖'); return; }
       local = localCheck(text); img = imgB64;
       preview = text ? (text.length > 120 ? text.slice(0, 120) + '…' : text) : '（一張截圖）';
-      kind = 'msg';
+      kind = 'msg'; lastAsk = { kind: 'msg', text: text || '（一張截圖）' };
     }
     stopSpeak();
     $('inputArea').style.display = 'none'; $('result').style.display = 'none'; $('loading').style.display = 'block';
@@ -508,6 +511,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
     lastSpeech = lv.name + '。' + (d.summary || '') + '。原因：' + reasons.join('。') + '。建議：' + (d.advice || '');
     lastShare = '【防詐查證】我' + (kind === 'tel' ? '接到這通電話' : '收到這則訊息') + '，系統判斷「' + lv.name + '」，可以幫我看看嗎？\n\n' + preview;
     $('lineBtn').href = 'https://line.me/R/msg/text/?' + encodeURIComponent(lastShare);
+    if(lastAsk){ lastAsk.verdict = lv.name; lastAsk.summary = d.summary || ''; }
 
     $('result').style.display = 'block';
     addHist(lv, d.summary || lv.name, preview);
@@ -517,6 +521,20 @@ textarea:focus{outline:none;border-color:var(--primary)}
   $('againBtn').addEventListener('click', function(){
     stopSpeak(); $('result').style.display = 'none'; $('inputArea').style.display = 'block';
     $('msg').value = ''; clearPic(); clearTel(); window.scrollTo(0, 0);
+  });
+
+  // 結果頁 → 帶著剛剛查的內容去問 AI 助理
+  $('askAboutBtn').addEventListener('click', function(){
+    stopSpeak();
+    $('result').style.display = 'none'; $('inputArea').style.display = 'block';
+    $('msg').value = ''; clearPic(); clearTel();
+    setMode('ask'); window.scrollTo(0, 0);
+    if(!lastAsk) return;
+    var c = lastAsk.text.length > 300 ? lastAsk.text.slice(0, 300) + '…' : lastAsk.text;
+    var q = (lastAsk.kind === 'tel' ? '我剛剛查了一通電話：\n' : '我剛剛查了這則訊息：\n') + '「' + c + '」\n' +
+      '結果是「' + lastAsk.verdict + '」' + (lastAsk.summary ? '：' + lastAsk.summary : '') + '。\n' +
+      '我還是不太放心，接下來該怎麼做？還要注意什麼？';
+    askSend(q);
   });
 
   /* ---------- AI 助理（arcar 通用 AI 通道，不需新路由） ---------- */
