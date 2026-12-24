@@ -61,6 +61,11 @@ textarea:focus{outline:none;border-color:var(--primary)}
 .ask-row textarea{min-height:64px;flex:1}
 .ask-send{flex:0 0 auto;width:auto;min-height:64px;padding:0 18px;background:var(--primary);color:#fff}
 .ask-mic{flex:0 0 auto;width:64px;min-height:64px;padding:0;background:#F3ECE4;font-size:1.3em}
+.ask-pic{flex:0 0 auto;width:64px;min-height:64px;padding:0;background:#F3ECE4;font-size:1.3em;margin:0}
+.ask-prev{display:none;position:relative;margin-top:10px}
+.ask-prev img{max-height:140px;max-width:70%;border-radius:12px;border:1px solid var(--line);display:block}
+.ask-prev button{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.65);color:#fff;border:none;border-radius:999px;padding:4px 12px;font-size:.75em}
+.bub.me img{display:block;max-width:100%;max-height:180px;border-radius:10px;margin-bottom:6px}
 .ask-mic.rec{background:var(--danger);color:#fff}
 .ask-tools{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:.78em;color:var(--muted)}
 .ask-tools button{border:none;background:none;color:var(--muted);text-decoration:underline;font-size:1em;font-family:inherit;padding:6px}
@@ -111,7 +116,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
   .tabs{background:#2E2721}
   .tipbox{background:#3A2A10}
   .bub.ai{background:#2E2721}
-  .ask-mic{background:#3A322A;color:var(--ink)}
+  .ask-mic,.ask-pic{background:#3A322A;color:var(--ink)}
   .btn-soft{background:#3A322A;color:var(--ink)}
   .btn-speak{background:#2F2742;color:#E3D9FF}
   .advice{background:#2A231C}
@@ -158,10 +163,13 @@ textarea:focus{outline:none;border-color:var(--primary)}
       <p class="label">🤖 防詐小幫手：有什麼不放心，都可以問我</p>
       <div class="chat" id="chat"></div>
       <div class="chips" id="askChips" style="margin-top:10px"></div>
+      <div class="ask-prev" id="askPrev"><img id="askPrevImg" alt="要問的截圖"><button type="button" id="askPrevRm">移除</button></div>
       <div class="ask-row">
         <textarea id="askIn" placeholder="例如：有人說我中獎，要先付手續費，可以嗎？"></textarea>
       </div>
       <div class="ask-row" style="margin-top:8px">
+        <label class="btn ask-pic" for="askPic" aria-label="附上截圖">📷</label>
+        <input id="askPic" type="file" accept="image/*" style="display:none">
         <button class="btn ask-mic" id="askMic" type="button" aria-label="用說的">🎤</button>
         <button class="btn ask-send" id="askSend" type="button" style="flex:1">送出</button>
       </div>
@@ -268,8 +276,8 @@ textarea:focus{outline:none;border-color:var(--primary)}
   $('clearBtn').addEventListener('click', function(){ $('msg').value = ''; clearPic(); });
 
   /* ---------- 截圖：壓縮成 JPEG base64 ---------- */
-  $('pic').addEventListener('change', function(e){
-    var f = e.target.files && e.target.files[0]; if(!f) return;
+  // 把照片縮到長邊 1400px 的 JPEG，回傳 dataURL
+  function compressImage(f, cb){
     var r = new FileReader();
     r.onload = function(){
       var im = new Image();
@@ -277,14 +285,19 @@ textarea:focus{outline:none;border-color:var(--primary)}
         var max = 1400, w = im.width, h = im.height, s = Math.min(1, max / Math.max(w, h));
         var c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        var url = c.toDataURL('image/jpeg', 0.82);
-        imgB64 = url.split(',')[1];
-        $('thumbImg').src = url; $('thumb').style.display = 'block';
+        cb(c.toDataURL('image/jpeg', 0.82));
       };
       im.onerror = function(){ toast('這張圖片打不開，請換一張'); };
       im.src = r.result;
     };
     r.readAsDataURL(f);
+  }
+  $('pic').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0]; if(!f) return;
+    compressImage(f, function(url){
+      imgB64 = url.split(',')[1];
+      $('thumbImg').src = url; $('thumb').style.display = 'block';
+    });
   });
   function clearPic(){ imgB64 = null; $('pic').value = ''; $('thumb').style.display = 'none'; $('thumbImg').removeAttribute('src'); }
   $('rmPic').addEventListener('click', clearPic);
@@ -468,7 +481,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
       if(!text && !imgB64){ toast('請先貼上訊息，或選一張截圖'); return; }
       local = localCheck(text); img = imgB64;
       preview = text ? (text.length > 120 ? text.slice(0, 120) + '…' : text) : '（一張截圖）';
-      kind = 'msg'; lastAsk = { kind: 'msg', text: text || '（一張截圖）' };
+      kind = 'msg'; lastAsk = { kind: 'msg', text: text || '（附上一張截圖）', image: img };
     }
     stopSpeak();
     $('inputArea').style.display = 'none'; $('result').style.display = 'none'; $('loading').style.display = 'block';
@@ -534,7 +547,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
     var q = (lastAsk.kind === 'tel' ? '我剛剛查了一通電話：\n' : '我剛剛查了這則訊息：\n') + '「' + c + '」\n' +
       '結果是「' + lastAsk.verdict + '」' + (lastAsk.summary ? '：' + lastAsk.summary : '') + '。\n' +
       '我還是不太放心，接下來該怎麼做？還要注意什麼？';
-    askSend(q);
+    askSend(q, lastAsk.image || null);
   });
 
   /* ---------- AI 助理（arcar 通用 AI 通道，不需新路由） ---------- */
@@ -550,12 +563,33 @@ textarea:focus{outline:none;border-color:var(--primary)}
     '- 不知道的事情就說不知道，建議打 165 反詐騙專線確認；不要編造電話號碼或網址（可以提 165、110、銀行卡片背面的客服電話）。\n' +
     '- 不要跟使用者要身分證、帳號、密碼等個人資料。\n' +
     '- 和防詐無關的問題，簡短友善地回答，再把話題帶回安全。\n' +
+    '- 使用者傳截圖時，先用一句話說出你看到的內容（是誰傳的、要對方做什麼），再判斷是不是詐騙。截圖看不清楚就直說，請對方把文字貼上來。\n' +
     '- 對方很緊張或已經受騙時，先安撫：「不要怕，現在處理還來得及」，再說怎麼做。';
   var ASK_CHIPS = ['這則訊息是詐騙嗎？我貼給你看', '有人說是警察，要我監管帳戶', '我好像被騙了，現在該怎麼辦？', '自稱孫子換新號碼，要借錢', '投資群組說保證賺錢', '怎麼教爸媽不要被騙？'];
   var chat = [], askBusy = false;
   try{ chat = JSON.parse(store('scam_chat') || '[]') || []; }catch(e){ chat = []; }
 
-  function saveChat(){ store('scam_chat', JSON.stringify(chat.slice(-20))); }
+  // 圖片只留在這次開啟的記憶體裡，不存進手機（太大）；存檔時只記得「有附圖」
+  function saveChat(){
+    var out = [], src = chat.slice(-20);
+    for(var i = 0; i < src.length; i++){
+      var c = src[i], o = { role: c.role, content: c.content };
+      if(c.image || c.hasImg) o.hasImg = true;
+      out.push(o);
+    }
+    store('scam_chat', JSON.stringify(out));
+  }
+  var askImg = null;
+  function clearAskPic(){ askImg = null; $('askPic').value = ''; $('askPrev').style.display = 'none'; $('askPrevImg').removeAttribute('src'); }
+  $('askPic').addEventListener('change', function(e){
+    var f = e.target.files && e.target.files[0]; if(!f) return;
+    compressImage(f, function(url){
+      askImg = url.split(',')[1];
+      $('askPrevImg').src = url; $('askPrev').style.display = 'block';
+      if(!$('askIn').value) $('askIn').placeholder = '想問什麼？不打字也可以直接送出';
+    });
+  });
+  $('askPrevRm').addEventListener('click', clearAskPic);
   function cleanAi(t){
     return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/^\s*[-*]\s+/gm, '・').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '');
   }
@@ -566,7 +600,9 @@ textarea:focus{outline:none;border-color:var(--primary)}
     }
     for(var i = 0; i < chat.length; i++){
       var c = chat[i];
-      if(c.role === 'user') html += '<div class="bub me">' + esc(c.content) + '</div>';
+      if(c.role === 'user') html += '<div class="bub me">' +
+        (c.image ? '<img src="data:image/jpeg;base64,' + c.image + '" alt="截圖">' : (c.hasImg ? '🖼️（附上一張截圖）\n' : '')) +
+        esc(c.content) + '</div>';
       else html += '<div class="bub ai">' + esc(c.content) + '<br><button type="button" class="say" data-say="' + i + '">🔊 念給我聽</button></div>';
     }
     if(typing) html += '<div class="bub ai typing">小幫手正在想…</div>';
@@ -591,12 +627,16 @@ textarea:focus{outline:none;border-color:var(--primary)}
     if(i != null && chat[+i]) speak(chat[+i].content);
   });
 
-  function askSend(text){
+  function askSend(text, image){
     text = String(text || '').replace(/^\s+|\s+$/g, '');
+    image = image || null;
+    if(!text && image) text = '這張截圖是詐騙嗎？我該怎麼做？';
     if(!text || askBusy) return;
     if(text.length > 2000) text = text.slice(0, 2000);
     stopSpeak();
-    chat.push({ role: 'user', content: text }); saveChat();
+    var entry = { role: 'user', content: text };
+    if(image) entry.image = image;
+    chat.push(entry); saveChat(); clearAskPic();
     $('askIn').value = ''; askBusy = true; $('askSend').disabled = true;
     renderChat(true);
     var msgs = chat.slice(-12);
@@ -607,7 +647,11 @@ textarea:focus{outline:none;border-color:var(--primary)}
     x.timeout = 45000;
     function done(reply, failed){
       askBusy = false; $('askSend').disabled = false;
-      if(failed){ chat.pop(); saveChat(); renderChat(); $('askIn').value = text; toast(reply); return; }
+      if(failed){
+        var lastU = chat.pop(); saveChat(); renderChat(); $('askIn').value = text; toast(reply);
+        if(lastU && lastU.image){ askImg = lastU.image; $('askPrevImg').src = 'data:image/jpeg;base64,' + askImg; $('askPrev').style.display = 'block'; }
+        return;
+      }
       chat.push({ role: 'assistant', content: reply }); saveChat(); renderChat();
       if(store('scam_autospeak') !== '0') speak(reply);
     }
@@ -621,10 +665,24 @@ textarea:focus{outline:none;border-color:var(--primary)}
       done('小幫手暫時沒辦法回答，請稍後再試。急的話先打 165 問問看。', true);
     };
     x.onerror = x.ontimeout = function(){ done('連不上網路。在確認之前，先不要匯款、不要給驗證碼，可以打 165。', true); };
-    x.send(JSON.stringify({ model: AI_MODEL, max_tokens: 700, system: AI_SYSTEM, messages: msgs }));
+    // 轉成 API 格式；只帶最近 2 張圖，避免傳太大
+    var api = [], imgLeft = 2;
+    for(var k = msgs.length - 1; k >= 0; k--){
+      var m = msgs[k];
+      if(m.role === 'user' && m.image && imgLeft > 0){
+        imgLeft--;
+        api.unshift({ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: m.image } },
+          { type: 'text', text: m.content }
+        ] });
+      } else {
+        api.unshift({ role: m.role, content: (m.hasImg || m.image) && m.role === 'user' ? '（我之前傳過一張截圖，現在你看不到了）' + m.content : m.content });
+      }
+    }
+    x.send(JSON.stringify({ model: AI_MODEL, max_tokens: 700, system: AI_SYSTEM, messages: api }));
   }
-  $('askSend').addEventListener('click', function(){ askSend($('askIn').value); });
-  $('askClear').addEventListener('click', function(){ stopSpeak(); chat = []; saveChat(); renderChat(); });
+  $('askSend').addEventListener('click', function(){ askSend($('askIn').value, askImg); });
+  $('askClear').addEventListener('click', function(){ stopSpeak(); chat = []; saveChat(); clearAskPic(); renderChat(); });
 
   // 🎤 語音輸入（瀏覽器支援才顯示）
   (function(){
