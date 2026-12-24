@@ -641,45 +641,68 @@ textarea:focus{outline:none;border-color:var(--primary)}
     renderChat(true);
     var msgs = chat.slice(-12);
     while(msgs.length && msgs[0].role !== 'user') msgs.shift();
-    var x = new XMLHttpRequest();
-    x.open('POST', AI_URL, true);
-    x.setRequestHeader('Content-Type', 'application/json');
-    x.timeout = 45000;
+    var askErr = '';
     function done(reply, failed){
       askBusy = false; $('askSend').disabled = false;
       if(failed){
-        var lastU = chat.pop(); saveChat(); renderChat(); $('askIn').value = text; toast(reply);
+        var lastU = chat.pop(); saveChat(); renderChat(); $('askIn').value = text;
+        $('chat').innerHTML += '<div class="bub ai" style="background:#FDECEA;color:#7F1D1D">' + esc(reply) + (askErr ? '\n（錯誤代碼：' + esc(askErr) + '）' : '') + '</div>';
+        $('chat').scrollTop = $('chat').scrollHeight;
         if(lastU && lastU.image){ askImg = lastU.image; $('askPrevImg').src = 'data:image/jpeg;base64,' + askImg; $('askPrev').style.display = 'block'; }
         return;
       }
       chat.push({ role: 'assistant', content: reply }); saveChat(); renderChat();
       if(store('scam_autospeak') !== '0') speak(reply);
     }
-    x.onload = function(){
-      var d = null; try{ d = JSON.parse(x.responseText); }catch(e){}
-      if(x.status >= 200 && x.status < 300 && d && d.content){
-        var t = ''; for(var i = 0; i < d.content.length; i++) if(d.content[i].text) t += d.content[i].text;
-        t = cleanAi(t);
-        if(t) return done(t);
+    // 轉成 API 格式：只帶最近 2 張圖；相鄰同角色的訊息合併；第一則必須是使用者
+    function buildApi(withImg){
+      var api = [], imgLeft = withImg ? 2 : 0;
+      for(var k = msgs.length - 1; k >= 0; k--){
+        var m = msgs[k], content;
+        if(m.role === 'user' && m.image && imgLeft > 0){
+          imgLeft--;
+          content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: m.image } }, { type: 'text', text: m.content }];
+        } else {
+          content = [{ type: 'text', text: ((m.hasImg || m.image) && m.role === 'user' ? '（我傳過一張截圖，但這次沒有附上）' : '') + m.content }];
+        }
+        if(api.length && api[0].role === m.role) api[0].content = content.concat(api[0].content);
+        else api.unshift({ role: m.role, content: content });
       }
-      done('小幫手暫時沒辦法回答，請稍後再試。急的話先打 165 問問看。', true);
-    };
-    x.onerror = x.ontimeout = function(){ done('連不上網路。在確認之前，先不要匯款、不要給驗證碼，可以打 165。', true); };
-    // 轉成 API 格式；只帶最近 2 張圖，避免傳太大
-    var api = [], imgLeft = 2;
-    for(var k = msgs.length - 1; k >= 0; k--){
-      var m = msgs[k];
-      if(m.role === 'user' && m.image && imgLeft > 0){
-        imgLeft--;
-        api.unshift({ role: 'user', content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: m.image } },
-          { type: 'text', text: m.content }
-        ] });
-      } else {
-        api.unshift({ role: m.role, content: (m.hasImg || m.image) && m.role === 'user' ? '（我之前傳過一張截圖，現在你看不到了）' + m.content : m.content });
-      }
+      while(api.length && api[0].role !== 'user') api.shift();
+      return api;
     }
-    x.send(JSON.stringify({ model: AI_MODEL, max_tokens: 700, system: AI_SYSTEM, messages: api }));
+    function post(api, cb){
+      var x = new XMLHttpRequest();
+      x.open('POST', AI_URL, true);
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.timeout = 60000;
+      x.onload = function(){
+        var d = null; try{ d = JSON.parse(x.responseText); }catch(e){}
+        if(x.status >= 200 && x.status < 300 && d && d.content){
+          var t = ''; for(var i = 0; i < d.content.length; i++) if(d.content[i].text) t += d.content[i].text;
+          t = cleanAi(t);
+          if(t) return cb(null, t);
+        }
+        var em = d && (d.error && (d.error.message || d.error) || d.message);
+        cb(x.status + (em ? ' ' + String(typeof em === 'string' ? em : JSON.stringify(em)).slice(0, 120) : ''));
+      };
+      x.onerror = function(){ cb('network'); };
+      x.ontimeout = function(){ cb('timeout'); };
+      x.send(JSON.stringify({ model: AI_MODEL, max_tokens: 700, system: AI_SYSTEM, messages: api }));
+    }
+    var hadImg = false; for(var q = 0; q < msgs.length; q++) if(msgs[q].image) hadImg = true;
+    post(buildApi(true), function(e1, t1){
+      if(!e1) return done(t1);
+      askErr = e1;
+      if(e1 === 'network') return done('連不上網路。在確認之前，先不要匯款、不要給驗證碼，可以打 165。', true);
+      if(!hadImg) return done('小幫手暫時沒辦法回答，請稍後再試。急的話先打 165 問問看。', true);
+      // 帶圖失敗 → 改用文字再試一次
+      post(buildApi(false), function(e2, t2){
+        if(!e2) return done(t2 + '\n\n（這次沒辦法看圖，只根據文字回答。代碼：' + e1 + '）');
+        askErr = e1 + ' / ' + e2;
+        done('小幫手暫時沒辦法回答，請稍後再試。急的話先打 165 問問看。', true);
+      });
+    });
   }
   $('askSend').addEventListener('click', function(){ askSend($('askIn').value, askImg); });
   $('askClear').addEventListener('click', function(){ stopSpeak(); chat = []; saveChat(); clearAskPic(); renderChat(); });
