@@ -684,11 +684,16 @@ textarea:focus{outline:none;border-color:var(--primary)}
           if(t) return cb(null, t);
         }
         var em = d && (d.error && (d.error.message || d.error) || d.message);
-        cb(x.status + (em ? ' ' + String(typeof em === 'string' ? em : JSON.stringify(em)).slice(0, 120) : ''));
+        if(!em && d && x.status === 200){   // 成功但沒有文字：記下原因（停止原因與內容種類）
+          var ty = []; if(d.content) for(var j = 0; j < d.content.length; j++) ty.push(d.content[j].type);
+          em = (d.stop_reason || '?') + ' [' + ty.join(',') + ']';
+        }
+        if(!em && !d) em = 'not json: ' + String(x.responseText || '').slice(0, 80);
+        cb(x.status + (em ? ' ' + String(typeof em === 'string' ? em : JSON.stringify(em)).slice(0, 160) : ''));
       };
       x.onerror = function(){ cb('network'); };
       x.ontimeout = function(){ cb('timeout'); };
-      x.send(JSON.stringify({ model: AI_MODEL, max_tokens: 700, system: AI_SYSTEM, messages: api }));
+      x.send(JSON.stringify({ model: AI_MODEL, max_tokens: 2000, system: AI_SYSTEM, messages: api }));
     }
     var hadImg = false; for(var q = 0; q < msgs.length; q++) if(msgs[q].image) hadImg = true;
     post(buildApi(true), function(e1, t1){
