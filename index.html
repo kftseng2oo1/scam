@@ -49,6 +49,20 @@ textarea:focus{outline:none;border-color:var(--primary)}
 .tabs{display:flex;gap:6px;background:#F3ECE4;padding:6px;border-radius:18px;margin-bottom:16px}
 .tab{flex:1;border:none;background:transparent;border-radius:14px;padding:14px 6px;font-size:1em;font-weight:700;color:var(--muted);font-family:inherit;min-height:60px}
 .tab.on{background:var(--card);color:var(--primary);box-shadow:0 2px 8px rgba(80,40,0,.12)}
+.tab{padding:14px 2px;font-size:.92em}
+.chat{display:flex;flex-direction:column;gap:12px;max-height:56vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 2px 8px}
+.bub{max-width:88%;padding:12px 14px;border-radius:18px;white-space:pre-wrap;word-break:break-word;font-size:.95em;line-height:1.6}
+.bub.me{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:6px}
+.bub.ai{align-self:flex-start;background:#F6EFE7;color:var(--ink);border-bottom-left-radius:6px}
+.bub.ai .say{display:inline-block;margin-top:8px;border:none;background:#EDE7F6;color:#3E2A73;border-radius:999px;padding:6px 14px;font-size:.8em;font-weight:700;font-family:inherit}
+.bub.typing{color:var(--muted)}
+.ask-row{display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+.ask-row textarea{min-height:64px;flex:1}
+.ask-send{flex:0 0 auto;width:auto;min-height:64px;padding:0 18px;background:var(--primary);color:#fff}
+.ask-mic{flex:0 0 auto;width:64px;min-height:64px;padding:0;background:#F3ECE4;font-size:1.3em}
+.ask-mic.rec{background:var(--danger);color:#fff}
+.ask-tools{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:.78em;color:var(--muted)}
+.ask-tools button{border:none;background:none;color:var(--muted);text-decoration:underline;font-size:1em;font-family:inherit;padding:6px}
 .telin{width:100%;font-size:1.25em;letter-spacing:.02em;padding:14px;border:2px solid var(--line);border-radius:14px;background:#FFFDFB;color:var(--ink);font-family:inherit;font-weight:700}
 .telin:focus{outline:none;border-color:var(--primary)}
 .chips{display:flex;flex-wrap:wrap;gap:10px}
@@ -95,6 +109,8 @@ textarea:focus{outline:none;border-color:var(--primary)}
   textarea,.telin,.safe-name{background:#1F1A16}
   .tabs{background:#2E2721}
   .tipbox{background:#3A2A10}
+  .bub.ai{background:#2E2721}
+  .ask-mic{background:#3A322A;color:var(--ink)}
   .btn-soft{background:#3A322A;color:var(--ink)}
   .btn-speak{background:#2F2742;color:#E3D9FF}
   .advice{background:#2A231C}
@@ -113,6 +129,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
     <div class="tabs">
       <button class="tab on" id="tabMsg" type="button">💬 查訊息</button>
       <button class="tab" id="tabTel" type="button">📞 查電話</button>
+      <button class="tab" id="tabAsk" type="button">🤖 問助理</button>
     </div>
     <div class="card" id="paneMsg">
       <p class="label">① 把可疑的訊息貼在這裡</p>
@@ -136,8 +153,22 @@ textarea:focus{outline:none;border-color:var(--primary)}
       <div class="tipbox">💡 想要來電時自動跳出警告，可以請家人幫忙安裝 <b>Whoscall</b>。</div>
     </div>
 
+    <div class="card" id="paneAsk" style="display:none">
+      <p class="label">🤖 防詐小幫手：有什麼不放心，都可以問我</p>
+      <div class="chat" id="chat"></div>
+      <div class="chips" id="askChips" style="margin-top:10px"></div>
+      <div class="ask-row">
+        <textarea id="askIn" placeholder="例如：有人說我中獎，要先付手續費，可以嗎？"></textarea>
+      </div>
+      <div class="ask-row" style="margin-top:8px">
+        <button class="btn ask-mic" id="askMic" type="button" aria-label="用說的">🎤</button>
+        <button class="btn ask-send" id="askSend" type="button" style="flex:1">送出</button>
+      </div>
+      <div class="ask-tools"><span>AI 回答僅供參考，有疑問請打 165</span><button type="button" id="askClear">清除對話</button></div>
+    </div>
+
     <button class="btn btn-main" id="checkBtn" type="button">🔍 幫我檢查</button>
-    <p class="hint" style="text-align:center">不確定的時候，先別匯款、別給驗證碼</p>
+    <p class="hint" id="checkHint" style="text-align:center">不確定的時候，先別匯款、別給驗證碼</p>
 
     <div class="card" style="margin-top:20px">
       <p class="label">👋 用 LINE 跟家人報平安</p>
@@ -299,13 +330,19 @@ textarea:focus{outline:none;border-color:var(--primary)}
     mode = m;
     $('tabMsg').className = 'tab' + (m === 'msg' ? ' on' : '');
     $('tabTel').className = 'tab' + (m === 'tel' ? ' on' : '');
+    $('tabAsk').className = 'tab' + (m === 'ask' ? ' on' : '');
     $('paneMsg').style.display = m === 'msg' ? 'block' : 'none';
     $('paneTel').style.display = m === 'tel' ? 'block' : 'none';
+    $('paneAsk').style.display = m === 'ask' ? 'block' : 'none';
+    $('checkBtn').style.display = m === 'ask' ? 'none' : '';
+    $('checkHint').style.display = m === 'ask' ? 'none' : '';
+    if(m === 'ask') renderChat();
     $('checkBtn').innerHTML = m === 'msg' ? '🔍 幫我檢查' : '🔍 查這通電話';
     store('scam_mode', m);
   }
   $('tabMsg').addEventListener('click', function(){ setMode('msg'); });
   $('tabTel').addEventListener('click', function(){ setMode('tel'); });
+  $('tabAsk').addEventListener('click', function(){ setMode('ask'); });
 
   var CHIPS = [
     {t:'說我涉嫌犯罪、帳戶要監管', w:5},
@@ -482,6 +519,115 @@ textarea:focus{outline:none;border-color:var(--primary)}
     $('msg').value = ''; clearPic(); clearTel(); window.scrollTo(0, 0);
   });
 
+  /* ---------- AI 助理（arcar 通用 AI 通道，不需新路由） ---------- */
+  var AI_URL = 'https://arcar.kftseng2oo1.workers.dev/v1/messages';
+  var AI_MODEL = 'claude-haiku-5-5';
+  var AI_SYSTEM = '你是「防詐小幫手」，在台灣的防詐查證 App 裡陪長輩聊天，回答和詐騙、金錢安全、網路與手機安全有關的問題。\n' +
+    '說話方式：像耐心的晚輩，用繁體中文白話，句子短，不用英文縮寫和專有名詞；每次回答 150 字以內，最多 3 個重點，用「1. 2. 3.」分行；不要用 Markdown 符號（不要 **、#、表格）。\n' +
+    '原則：\n' +
+    '- 只要牽涉匯款、轉帳、ATM、驗證碼、密碼、點連結、下載 App、加陌生 LINE、買點數、投資，一律先提醒「先停下來，不要做」。\n' +
+    '- 已經匯款或給了資料：請對方立刻打 165 或 110，並打銀行卡片背面的電話請求止付、掛失，越快越好。\n' +
+    '- 台灣常見手法：假檢警監管帳戶、解除分期、假投資老師帶單、假親友換號碼借錢、假網拍、假交友、假中獎退稅、假物流或健保卡簡訊、假客服。\n' +
+    '- 要對方查證時，教他「掛掉電話，自己撥官方號碼」，不要回撥對方給的號碼。\n' +
+    '- 不知道的事情就說不知道，建議打 165 反詐騙專線確認；不要編造電話號碼或網址（可以提 165、110、銀行卡片背面的客服電話）。\n' +
+    '- 不要跟使用者要身分證、帳號、密碼等個人資料。\n' +
+    '- 和防詐無關的問題，簡短友善地回答，再把話題帶回安全。\n' +
+    '- 對方很緊張或已經受騙時，先安撫：「不要怕，現在處理還來得及」，再說怎麼做。';
+  var ASK_CHIPS = ['這則訊息是詐騙嗎？我貼給你看', '有人說是警察，要我監管帳戶', '我好像被騙了，現在該怎麼辦？', '自稱孫子換新號碼，要借錢', '投資群組說保證賺錢', '怎麼教爸媽不要被騙？'];
+  var chat = [], askBusy = false;
+  try{ chat = JSON.parse(store('scam_chat') || '[]') || []; }catch(e){ chat = []; }
+
+  function saveChat(){ store('scam_chat', JSON.stringify(chat.slice(-20))); }
+  function cleanAi(t){
+    return String(t || '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').replace(/^\s*[-*]\s+/gm, '・').replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '');
+  }
+  function renderChat(typing){
+    var html = '';
+    if(!chat.length){
+      html += '<div class="bub ai">您好！我是防詐小幫手 🛡️\n收到奇怪的電話、簡訊，或是不確定能不能匯款，都可以問我。\n可以打字，也可以按 🎤 用說的。</div>';
+    }
+    for(var i = 0; i < chat.length; i++){
+      var c = chat[i];
+      if(c.role === 'user') html += '<div class="bub me">' + esc(c.content) + '</div>';
+      else html += '<div class="bub ai">' + esc(c.content) + '<br><button type="button" class="say" data-say="' + i + '">🔊 念給我聽</button></div>';
+    }
+    if(typing) html += '<div class="bub ai typing">小幫手正在想…</div>';
+    $('chat').innerHTML = html;
+    $('chat').scrollTop = $('chat').scrollHeight;
+    $('askChips').style.display = chat.length ? 'none' : 'flex';
+  }
+  (function(){
+    var h = '';
+    for(var i = 0; i < ASK_CHIPS.length; i++) h += '<button type="button" class="chip" data-q="' + i + '">' + esc(ASK_CHIPS[i]) + '</button>';
+    $('askChips').innerHTML = h;
+    $('askChips').addEventListener('click', function(e){
+      var b = e.target; while(b && b !== this && !b.getAttribute('data-q')) b = b.parentNode;
+      if(!b || b === this) return;
+      var q = ASK_CHIPS[+b.getAttribute('data-q')];
+      if(q.indexOf('我貼給你看') > -1){ $('askIn').value = ''; $('askIn').placeholder = '把那則訊息貼在這裡，再按送出'; $('askIn').focus(); return; }
+      askSend(q);
+    });
+  })();
+  $('chat').addEventListener('click', function(e){
+    var i = e.target.getAttribute && e.target.getAttribute('data-say');
+    if(i != null && chat[+i]) speak(chat[+i].content);
+  });
+
+  function askSend(text){
+    text = String(text || '').replace(/^\s+|\s+$/g, '');
+    if(!text || askBusy) return;
+    if(text.length > 2000) text = text.slice(0, 2000);
+    stopSpeak();
+    chat.push({ role: 'user', content: text }); saveChat();
+    $('askIn').value = ''; askBusy = true; $('askSend').disabled = true;
+    renderChat(true);
+    var msgs = chat.slice(-12);
+    while(msgs.length && msgs[0].role !== 'user') msgs.shift();
+    var x = new XMLHttpRequest();
+    x.open('POST', AI_URL, true);
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.timeout = 45000;
+    function done(reply, failed){
+      askBusy = false; $('askSend').disabled = false;
+      if(failed){ chat.pop(); saveChat(); renderChat(); $('askIn').value = text; toast(reply); return; }
+      chat.push({ role: 'assistant', content: reply }); saveChat(); renderChat();
+      if(store('scam_autospeak') !== '0') speak(reply);
+    }
+    x.onload = function(){
+      var d = null; try{ d = JSON.parse(x.responseText); }catch(e){}
+      if(x.status >= 200 && x.status < 300 && d && d.content){
+        var t = ''; for(var i = 0; i < d.content.length; i++) if(d.content[i].text) t += d.content[i].text;
+        t = cleanAi(t);
+        if(t) return done(t);
+      }
+      done('小幫手暫時沒辦法回答，請稍後再試。急的話先打 165 問問看。', true);
+    };
+    x.onerror = x.ontimeout = function(){ done('連不上網路。在確認之前，先不要匯款、不要給驗證碼，可以打 165。', true); };
+    x.send(JSON.stringify({ model: AI_MODEL, max_tokens: 700, system: AI_SYSTEM, messages: msgs }));
+  }
+  $('askSend').addEventListener('click', function(){ askSend($('askIn').value); });
+  $('askClear').addEventListener('click', function(){ stopSpeak(); chat = []; saveChat(); renderChat(); });
+
+  // 🎤 語音輸入（瀏覽器支援才顯示）
+  (function(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ $('askMic').style.display = 'none'; return; }
+    var rec = null, on = false;
+    $('askMic').addEventListener('click', function(){
+      if(on){ try{ rec.stop(); }catch(e){} return; }
+      stopSpeak();
+      rec = new SR(); rec.lang = 'zh-TW'; rec.interimResults = true; rec.continuous = false;
+      var base = $('askIn').value;
+      rec.onresult = function(ev){
+        var t = ''; for(var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+        $('askIn').value = (base ? base + ' ' : '') + t;
+      };
+      rec.onend = function(){ on = false; $('askMic').className = 'btn ask-mic'; $('askMic').innerHTML = '🎤'; };
+      rec.onerror = function(ev){ if(ev.error === 'not-allowed') toast('請允許使用麥克風，才能用說的'); };
+      try{ rec.start(); on = true; $('askMic').className = 'btn ask-mic rec'; $('askMic').innerHTML = '■'; toast('請說話，說完會自動停'); }catch(e){}
+    });
+  })();
+
   /* ---------- 語音 ---------- */
   function speak(t){
     if(!('speechSynthesis' in window)) return;
@@ -512,7 +658,7 @@ textarea:focus{outline:none;border-color:var(--primary)}
     $('hist').innerHTML = html; $('histCard').style.display = 'block';
   }
   renderHist();
-  setMode(store('scam_mode') === 'tel' ? 'tel' : 'msg');
+  var m0 = store('scam_mode'); setMode(m0 === 'tel' || m0 === 'ask' ? m0 : 'msg');
 })();
 </script>
 </body>
