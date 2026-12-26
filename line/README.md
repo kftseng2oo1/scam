@@ -15,7 +15,10 @@
 
 ## 圖文選單（2 列 × 3 格）
 查可疑訊息｜查電話｜撥打 165
-我要報警（回覆卡片：撥 110、附近警察局、撥 165；arcar v22 起）｜推薦防詐（推薦官方帳號給親友）｜防詐 App
+我要報警（回覆卡片：撥 110、附近警察局、撥 165；arcar v22 起）｜放大鏡｜看得懂
+
+- 放大鏡、看得懂用 `?openExternalBrowser=1` 以手機瀏覽器開啟
+- 從選單拿掉的功能：防詐 App https://kftseng2oo1.github.io/scam/ 、推薦官方帳號 https://line.me/R/nv/recommendOA/@534agqms
 
 ```
 cd line

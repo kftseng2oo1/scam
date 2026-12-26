@@ -64,13 +64,30 @@ def shield(cx, cy, c):
     d.polygon(pts, fill=c)
     d.line([cx-50, cy, cx-12, cy+40, cx+58, cy-40], fill='white', width=28, joint='curve')
 
+def letter(cx, cy, c):
+    # 看得懂：戴老花眼鏡的信封（和 App icon 一致）
+    d.rounded_rectangle([cx-150, cy-112, cx+150, cy+112], radius=32, fill=c)
+    d.polygon([(cx-118, cy-92), (cx+118, cy-92), (cx, cy-6)], fill='#3E8F6C')
+    for s in (-1, 1):
+        d.line([cx+s*98, cy-22, cx+s*134, cy-40], fill=INK, width=16)
+        d.ellipse([cx+s*56-50, cy-56, cx+s*56+50, cy+44], fill=INK)
+        d.ellipse([cx+s*56-35, cy-41, cx+s*56+35, cy+29], fill='#FFC83D')
+        d.ellipse([cx+s*53-13, cy-17, cx+s*53+13, cy+9], fill=INK)
+    d.arc([cx-36, cy+22, cx+36, cy+82], 25, 155, fill='white', width=14)
+def loupe(cx, cy, c):
+    # 放大鏡：鏡片裡有一個放大的「字」
+    d.line([cx+62, cy+62, cx+132, cy+132], fill=INK, width=46)
+    d.ellipse([cx-128, cy-138, cx+92, cy+82], fill=c)
+    d.ellipse([cx-104, cy-114, cx+68, cy+58], fill='#FFF6DD')
+    d.text((cx-18, cy-30), '字', font=ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc', 116, index=2), fill=INK, anchor='mm')
+
 cells = [
     (magnifier, RED,   '查可疑訊息', '轉傳或截圖給我'),
     (phone,     AMBER, '查電話',     '傳號碼給我'),
     (call165,   RED,   '撥打 165',   '反詐騙專線'),
     (siren,     BLUE,  '我要報警',   '110・附近警察局'),
-    (share,     BLUE,  '推薦防詐',   '推薦給親友'),
-    (shield,    RED,   '防詐 App',   '更多功能'),
+    (loupe,     AMBER, '放大鏡',     '字太小看不清楚'),
+    (letter,    '#0B6B45', '看得懂', '信件帳單幫你解釋'),
 ]
 CW, RH = W / COLS, H / ROWS
 for i, (icon, col, title, s2) in enumerate(cells):

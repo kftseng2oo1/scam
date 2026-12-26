@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const NAME = 'safe-main-v3';
-const OA_ID = '@534agqms';   // 報平安官方帳號的 Basic ID
+const NAME = 'safe-main-v4';
+const EXT = '?openExternalBrowser=1';   // 用手機瀏覽器開（LINE 內建瀏覽器可能打不開相機）
 const W = 2500, H = 1686, COLS = 3, ROWS = 2, CW = W / COLS, RH = H / ROWS;
 const area = (i, action) => {
   const c = i % COLS, r = Math.floor(i / COLS);
@@ -24,8 +24,8 @@ const menu = {
     area(1, { type: 'message', label: '查電話', text: '查電話' }),
     area(2, { type: 'uri', label: '撥打165', uri: 'tel:165' }),
     area(3, { type: 'message', label: '我要報警', text: '我要報警' }),
-    area(4, { type: 'uri', label: '推薦防詐', uri: 'https://line.me/R/nv/recommendOA/' + OA_ID }),
-    area(5, { type: 'uri', label: '防詐App', uri: 'https://kftseng2oo1.github.io/scam/' }),
+    area(4, { type: 'uri', label: '放大鏡', uri: 'https://kftseng2oo1.github.io/maginifier/' + EXT }),
+    area(5, { type: 'uri', label: '看得懂', uri: 'https://kftseng2oo1.github.io/letter/' + EXT }),
   ],
 };
 
